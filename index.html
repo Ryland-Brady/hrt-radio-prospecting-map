@@ -82,18 +82,14 @@
     }
 
     .brand-mark {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #38bdf8 0%, #6366f1 100%);
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-      font-size: 14px;
-      letter-spacing: 0.04em;
-      color: var(--navy-950);
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: var(--white);
+      padding: 2px;
+      object-fit: contain;
       flex-shrink: 0;
-      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.28);
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.25);
     }
 
     .brand-title {
@@ -760,7 +756,11 @@
     <!-- Top KPI Header -->
     <header class="kpi-header">
       <div class="brand-block">
-        <div class="brand-mark" aria-hidden="true">HRT</div>
+        <img
+          class="brand-mark"
+          src="data:image/png;base64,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"
+          alt="HeyRateThis logo"
+        />
         <div>
           <h1 class="brand-title">HRT North American Radio Density &amp; Prospecting Map</h1>
           <p class="brand-subtitle">Hey Rate This · 6-Point Listener Hook Surveys ($250–$500/mo vs. $15K+ Callout)</p>
