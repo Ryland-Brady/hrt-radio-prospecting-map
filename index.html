@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HRT North American Radio Density &amp; Prospecting Map</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <style>
+    :root {
+      --navy-950: #060b16;
+      --navy-900: #0f172a;
+      --navy-800: #1e293b;
+      --navy-700: #334155;
+      --navy-600: #475569;
+      --slate-400: #94a3b8;
+      --slate-300: #cbd5e1;
+      --slate-200: #e2e8f0;
+      --slate-100: #f1f5f9;
+      --slate-50: #f8fafc;
+      --white: #ffffff;
+
+      --accent-blue: #38bdf8;
+      --accent-indigo: #6366f1;
+      --cat-proof: #10b981;
+      --cat-q1: #f59e0b;
+      --cat-hub: #06b6d4;
+      --cat-expansion: #818cf8;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-lg: 0 12px 32px rgba(2, 6, 23, 0.35);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      font-family: var(--font-sans);
+      background-color: var(--navy-900);
+      color: var(--white);
+      overflow: hidden;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Top KPI Header */
+    .kpi-header {
+      background: linear-gradient(180deg, #0b1222 0%, var(--navy-900) 100%);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      z-index: 1000;
+    }
+
+    .brand-block {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 260px;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #38bdf8 0%, #6366f1 100%);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      color: var(--navy-950);
+      flex-shrink: 0;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.28);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--white);
+      line-height: 1.2;
+    }
+
+    .brand-subtitle {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--slate-400);
+    }
+
+    .kpi-grid {
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .kpi-card {
+      background: rgba(30, 41, 59, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: var(--radius-md);
+      padding: 8px 14px;
+      min-width: 145px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .kpi-card.benchmark {
+      background: rgba(15, 23, 42, 0.9);
+      border-color: rgba(56, 189, 248, 0.3);
+    }
+
+    .kpi-card.cutoff {
+      background: rgba(245, 158, 11, 0.1);
+      border-color: rgba(245, 158, 11, 0.38);
+    }
+
+    .kpi-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--slate-400);
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+
+    .kpi-value {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--white);
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--slate-300);
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-card.cutoff .kpi-value {
+      color: #fbbf24;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      position: relative;
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Left Sidebar */
+    .sidebar {
+      width: 310px;
+      flex-shrink: 0;
+      background: var(--navy-900);
+      border-right: 1px solid rgba(148, 163, 184, 0.18);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 16px;
+      gap: 16px;
+      z-index: 900;
+    }
+
+    .filter-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .filter-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--slate-400);
+    }
+
+    .search-input-wrap {
+      position: relative;
+    }
+
+    .search-input {
+      width: 100%;
+      background: var(--navy-800);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: var(--radius-sm);
+      color: var(--white);
+      padding: 9px 32px 9px 12px;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .search-input::placeholder {
+      color: var(--slate-400);
+    }
+
+    .search-input:focus {
+      border-color: var(--accent-blue);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+    }
+
+    .clear-search-btn {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: transparent;
+      border: none;
+      color: var(--slate-400);
+      cursor: pointer;
+      font-size: 14px;
+      padding: 2px 4px;
+      display: none;
+    }
+
+    .clear-search-btn.visible {
+      display: inline-flex;
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .pill-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      background: var(--navy-800);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: var(--radius-sm);
+      color: var(--slate-200);
+      padding: 8px 10px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .pill-btn:hover {
+      background: #273549;
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+
+    .pill-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: var(--accent-blue);
+      color: var(--white);
+      font-weight: 600;
+    }
+
+    .pill-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .pill-count {
+      font-size: 11px;
+      color: var(--slate-400);
+      background: rgba(15, 23, 42, 0.65);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pill-btn.active .pill-count {
+      color: var(--accent-blue);
+    }
+
+    .toggle-card {
+      background: var(--navy-800);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .toggle-card input[type="checkbox"] {
+      margin-top: 2px;
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent-blue);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .toggle-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--white);
+      display: block;
+    }
+
+    .toggle-desc {
+      font-size: 11.5px;
+      color: var(--slate-400);
+      line-height: 1.35;
+      margin-top: 2px;
+      display: block;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid rgba(148, 163, 184, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .reset-btn {
+      width: 100%;
+      background: transparent;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: var(--slate-200);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+
+    .reset-btn:hover {
+      background: var(--navy-800);
+    }
+
+    .context-note {
+      font-size: 11px;
+      color: var(--slate-400);
+      line-height: 1.4;
+    }
+
+    /* Map Container */
+    .map-stage {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      background: #0b1222;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    .map-legend {
+      position: absolute;
+      bottom: 18px;
+      left: 18px;
+      z-index: 800;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--slate-200);
+      box-shadow: var(--shadow-lg);
+      pointer-events: auto;
+    }
+
+    .legend-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--slate-400);
+      margin-bottom: 2px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Right-hand Prospecting Drawer */
+    .drawer {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 420px;
+      max-width: 100%;
+      height: 100%;
+      background: var(--white);
+      color: var(--navy-900);
+      border-left: 1px solid var(--slate-200);
+      box-shadow: -8px 0 30px rgba(2, 6, 23, 0.28);
+      z-index: 950;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      visibility: hidden;
+    }
+
+    .drawer.open {
+      transform: translateX(0);
+      visibility: visible;
+    }
+
+    .drawer-header {
+      background: var(--navy-900);
+      color: var(--white);
+      padding: 16px 18px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .drawer-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .badge-format {
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    .badge-category {
+      color: var(--navy-950);
+      font-weight: 700;
+    }
+
+    .drawer-title {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .drawer-coords {
+      margin: 4px 0 0;
+      font-size: 11.5px;
+      color: var(--slate-400);
+      font-family: var(--font-mono);
+    }
+
+    .close-drawer-btn {
+      background: rgba(148, 163, 184, 0.16);
+      border: none;
+      color: var(--white);
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius-sm);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .close-drawer-btn:hover {
+      background: rgba(148, 163, 184, 0.3);
+    }
+
+    .drawer-body {
+      padding: 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex: 1;
+    }
+
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .metric-box {
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+
+    .metric-box-label {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--navy-600);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .metric-box-value {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--navy-900);
+    }
+
+    .metric-box-sub {
+      font-size: 11px;
+      color: var(--navy-600);
+      margin-top: 2px;
+    }
+
+    .notes-box {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: var(--radius-md);
+      padding: 12px;
+    }
+
+    .notes-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #0369a1;
+      margin: 0 0 4px;
+    }
+
+    .notes-text {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--navy-900);
+    }
+
+    .pitch-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .pitch-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .pitch-title {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--navy-700);
+    }
+
+    .copy-btn {
+      background: var(--navy-900);
+      color: var(--white);
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .copy-btn:hover {
+      background: var(--navy-800);
+    }
+
+    .copy-btn.copied {
+      background: #059669;
+    }
+
+    .email-preview {
+      width: 100%;
+      min-height: 230px;
+      flex: 1;
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--navy-900);
+      resize: vertical;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Leaflet custom tooltip styling */
+    .leaflet-tooltip.hrt-tooltip {
+      background: var(--navy-900);
+      color: var(--white);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 6px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(2, 6, 23, 0.35);
+    }
+
+    .leaflet-tooltip.hrt-tooltip::before {
+      border-top-color: var(--navy-900);
+    }
+
+    @media (max-width: 900px) {
+      .sidebar {
+        width: 260px;
+      }
+      .drawer {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top KPI Header -->
+    <header class="kpi-header">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true">HRT</div>
+        <div>
+          <h1 class="brand-title">HRT North American Radio Density &amp; Prospecting Map</h1>
+          <p class="brand-subtitle">Hey Rate This · 6-Point Listener Hook Surveys ($250–$500/mo vs. $15K+ Callout)</p>
+        </div>
+      </div>
+
+      <div class="kpi-grid" aria-label="Pipeline KPI Metrics">
+        <div class="kpi-card">
+          <span class="kpi-label">Visible Markets</span>
+          <span class="kpi-value" id="kpi-markets">58 / 58</span>
+          <span class="kpi-sub">Active prospect pins</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Visible Indie Stations</span>
+          <span class="kpi-value" id="kpi-stations">358</span>
+          <span class="kpi-sub">Filtered market cluster</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Est. Run-Rate (Filtered)</span>
+          <span class="kpi-value" id="kpi-mrr">$0/mo</span>
+          <span class="kpi-sub" id="kpi-arr">$0/yr potential</span>
+        </div>
+        <div class="kpi-card benchmark">
+          <span class="kpi-label">North American SAM</span>
+          <span class="kpi-value">2,445 Stations</span>
+          <span class="kpi-sub">$7.65M/yr benchmark</span>
+        </div>
+        <div class="kpi-card cutoff">
+          <span class="kpi-label">"Lucky You" Trial Cutoff</span>
+          <span class="kpi-value">March 17, 2027</span>
+          <span class="kpi-sub">CRS Nashville Country push</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left Sidebar -->
+      <aside class="sidebar" aria-label="Prospecting Filters">
+        <div class="filter-section">
+          <label class="filter-label" for="search-input">Search Markets</label>
+          <div class="search-input-wrap">
+            <input
+              id="search-input"
+              class="search-input"
+              type="text"
+              placeholder="City, state, call sign, notes..."
+              autocomplete="off"
+            />
+            <button id="clear-search" class="clear-search-btn" type="button" aria-label="Clear search">&times;</button>
+          </div>
+        </div>
+
+        <div class="filter-section">
+          <span class="filter-label">Format</span>
+          <div class="filter-pills" id="format-filters" role="group" aria-label="Filter by Format">
+            <button class="pill-btn active" type="button" data-format="All">
+              <span class="pill-left">All Formats</span>
+              <span class="pill-count" data-count-format="All">58</span>
+            </button>
+            <button class="pill-btn" type="button" data-format="Country">
+              <span class="pill-left">Country</span>
+              <span class="pill-count" data-count-format="Country">0</span>
+            </button>
+            <button class="pill-btn" type="button" data-format="Christian/Religious">
+              <span class="pill-left">Christian/Religious</span>
+              <span class="pill-count" data-count-format="Christian/Religious">0</span>
+            </button>
+            <button class="pill-btn" type="button" data-format="Top 40 / CHR">
+              <span class="pill-left">Top 40 / CHR</span>
+              <span class="pill-count" data-count-format="Top 40 / CHR">0</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="filter-section">
+          <span class="filter-label">Priority Category</span>
+          <div class="filter-pills" id="category-filters" role="group" aria-label="Filter by Priority Category">
+            <button class="pill-btn active" type="button" data-category="All">
+              <span class="pill-left">All Categories</span>
+              <span class="pill-count" data-count-category="All">58</span>
+            </button>
+            <button class="pill-btn" type="button" data-category="Active HRT Proof Point">
+              <span class="pill-left">
+                <span class="dot" style="background: var(--cat-proof);"></span>
+                Active HRT Proof Point
+              </span>
+              <span class="pill-count" data-count-category="Active HRT Proof Point">0</span>
+            </button>
+            <button class="pill-btn" type="button" data-category="Q1 Priority: RadioTraks Replacement">
+              <span class="pill-left">
+                <span class="dot" style="background: var(--cat-q1);"></span>
+                Q1 Priority: RadioTraks
+              </span>
+              <span class="pill-count" data-count-category="Q1 Priority: RadioTraks Replacement">0</span>
+            </button>
+            <button class="pill-btn" type="button" data-category="Conference & Expansion Hub">
+              <span class="pill-left">
+                <span class="dot" style="background: var(--cat-hub);"></span>
+                Conference &amp; Hub
+              </span>
+              <span class="pill-count" data-count-category="Conference & Expansion Hub">0</span>
+            </button>
+            <button class="pill-btn" type="button" data-category="Expansion Market">
+              <span class="pill-left">
+                <span class="dot" style="background: var(--cat-expansion);"></span>
+                Expansion Market
+              </span>
+              <span class="pill-count" data-count-category="Expansion Market">0</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="filter-section">
+          <span class="filter-label">Map Layers</span>
+          <label class="toggle-card" for="toggle-sam-circles">
+            <input type="checkbox" id="toggle-sam-circles" />
+            <span>
+              <span class="toggle-title">Regional SAM Density Circles</span>
+              <span class="toggle-desc">Show 5 North American SAM hubs (2,445 indie stations total)</span>
+            </span>
+          </label>
+        </div>
+
+        <div class="sidebar-footer">
+          <button id="reset-filters-btn" class="reset-btn" type="button">Reset All Filters</button>
+          <p class="context-note">
+            Post-RadioTraks Q1 Strategy: Prioritize U.S. Country displacement ahead of the March 17, 2027 "Lucky You" trial cutoff, followed by Christian/Religious &amp; CHR/English-Canada.
+          </p>
+        </div>
+      </aside>
+
+      <!-- Map Stage -->
+      <section class="map-stage" aria-label="Interactive Prospecting Map">
+        <div id="map"></div>
+
+        <div class="map-legend" aria-label="Map Legend">
+          <div class="legend-title">Pin Priority</div>
+          <div class="legend-item"><span class="dot" style="background: var(--cat-proof);"></span> Active HRT Proof Point</div>
+          <div class="legend-item"><span class="dot" style="background: var(--cat-q1);"></span> Q1 Priority: RadioTraks Replacement</div>
+          <div class="legend-item"><span class="dot" style="background: var(--cat-hub);"></span> Conference &amp; Expansion Hub</div>
+          <div class="legend-item"><span class="dot" style="background: var(--cat-expansion);"></span> Expansion Market</div>
+        </div>
+      </section>
+
+      <!-- Right-Hand Prospecting Drawer -->
+      <aside class="drawer" id="prospect-drawer" aria-label="Market Prospecting Details" aria-hidden="true">
+        <div class="drawer-header">
+          <div>
+            <div class="drawer-badges">
+              <span class="badge badge-category" id="drawer-category">Category</span>
+              <span class="badge badge-format" id="drawer-format">Format</span>
+            </div>
+            <h2 class="drawer-title" id="drawer-title">Market Name</h2>
+            <p class="drawer-coords" id="drawer-coords">0.0000, 0.0000</p>
+          </div>
+          <button class="close-drawer-btn" id="close-drawer-btn" type="button" aria-label="Close prospecting drawer">&times;</button>
+        </div>
+
+        <div class="drawer-body">
+          <div class="metrics-row">
+            <div class="metric-box">
+              <div class="metric-box-label">Indie Stations</div>
+              <div class="metric-box-value" id="drawer-stations">0</div>
+              <div class="metric-box-sub">Target market cluster</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-box-label">Recommended Tier</div>
+              <div class="metric-box-value" id="drawer-tier">Our Hooklist</div>
+              <div class="metric-box-sub" id="drawer-potential">$0/mo market potential</div>
+            </div>
+          </div>
+
+          <div class="notes-box">
+            <h3 class="notes-title">Market Intelligence &amp; Notes</h3>
+            <p class="notes-text" id="drawer-notes"></p>
+          </div>
+
+          <div class="pitch-section">
+            <div class="pitch-header">
+              <h3 class="pitch-title">Tailored Outreach Email</h3>
+              <button class="copy-btn" id="copy-email-btn" type="button">
+                <span id="copy-btn-label">Copy Email</span>
+              </button>
+            </div>
+            <textarea
+              id="drawer-email"
+              class="email-preview"
+              readonly
+              aria-label="Tailored outreach email template"
+            ></textarea>
+            <div id="copy-status" class="sr-only" role="status" aria-live="polite"></div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const MARKETS = [
+        { id: 1, name: "Victorville, CA (KATJ)", lat: 34.5362, lng: -117.2928, category: "Active HRT Proof Point", format: "Country", indieStations: 4, tier: "Our Hooklist ($300/mo)", notes: "100% 24-month retention benchmark station." },
+        { id: 2, name: "St. Cloud, MN (KZPK)", lat: 45.5579, lng: -94.1632, category: "Active HRT Proof Point", format: "Country", indieStations: 5, tier: "Our Hooklist ($250/mo)", notes: "Midwest independent Country proof point." },
+        { id: 3, name: "Cookeville, TN (WGSQ)", lat: 36.1628, lng: -85.5016, category: "Active HRT Proof Point", format: "Country", indieStations: 4, tier: "Our Hooklist ($250/mo)", notes: "Strong local survey participation." },
+        { id: 4, name: "Portland, OR", lat: 45.5152, lng: -122.6784, category: "Active HRT Proof Point", format: "Top 40 / CHR", indieStations: 6, tier: "Our Hooklist ($350/mo)", notes: "Successful CHR beta market; inbound format expansion interest." },
+        { id: 5, name: "Columbia, MO", lat: 38.9517, lng: -92.3341, category: "Active HRT Proof Point", format: "Top 40 / CHR", indieStations: 4, tier: "Our Hooklist ($275/mo)", notes: "Successful CHR sister-station beta." },
+        { id: 6, name: "Tulsa, OK", lat: 36.1540, lng: -95.9928, category: "Active HRT Proof Point", format: "Top 40 / CHR", indieStations: 5, tier: "Our Hooklist ($325/mo)", notes: "Successful CHR sister-station beta." },
+        { id: 7, name: "College Station, TX", lat: 30.6280, lng: -96.3344, category: "Active HRT Proof Point", format: "Top 40 / CHR", indieStations: 3, tier: "Our Hooklist ($275/mo)", notes: "Successful CHR sister-station beta." },
+        { id: 8, name: "Ocala, FL", lat: 29.1872, lng: -82.1401, category: "Q1 Priority: RadioTraks Replacement", format: "Country", indieStations: 6, tier: "Our Hooklist ($300/mo)", notes: "High-priority mid-market Country target post-RadioTraks shutdown." },
+        { id: 9, name: "Cincinnati, OH", lat: 39.1031, lng: -84.5120, category: "Q1 Priority: RadioTraks Replacement", format: "Country", indieStations: 7, tier: "Your Hooklist ($400/mo)", notes: "Target displaced RadioTraks Country buyers." },
+        { id: 10, name: "Helena, MT", lat: 46.5891, lng: -112.0391, category: "Q1 Priority: RadioTraks Replacement", format: "Country", indieStations: 4, tier: "Our Hooklist ($275/mo)", notes: "Independent small-market Country target." },
+        { id: 11, name: "Portland, ME", lat: 43.6591, lng: -70.2568, category: "Q1 Priority: RadioTraks Replacement", format: "Country", indieStations: 5, tier: "Our Hooklist ($300/mo)", notes: "Northeast independent Country target." },
+        { id: 12, name: "Erie, PA", lat: 42.1292, lng: -80.0851, category: "Q1 Priority: RadioTraks Replacement", format: "Country", indieStations: 4, tier: "Our Hooklist ($275/mo)", notes: "Mid-market Country displacement target." },
+        { id: 13, name: "Indianapolis, IN", lat: 39.7684, lng: -86.1581, category: "Q1 Priority: RadioTraks Replacement", format: "Country", indieStations: 8, tier: "Your Hooklist ($450/mo)", notes: "Former RadioTraks / Cumulus regional cluster target." },
+        { id: 14, name: "Dallas, TX", lat: 32.7767, lng: -96.7970, category: "Q1 Priority: RadioTraks Replacement", format: "Country", indieStations: 11, tier: "Your Hooklist ($500/mo)", notes: "Major Country hub; former RadioTraks cluster." },
+        { id: 15, name: "Atlanta, GA", lat: 33.7490, lng: -84.3880, category: "Q1 Priority: RadioTraks Replacement", format: "Country", indieStations: 9, tier: "Your Hooklist ($500/mo)", notes: "Major Southeast Country & Christian hub." },
+        { id: 16, name: "Los Angeles, CA", lat: 34.0522, lng: -118.2437, category: "Q1 Priority: RadioTraks Replacement", format: "Country", indieStations: 7, tier: "Your Hooklist ($500/mo)", notes: "Former RadioTraks major-market cluster." },
+        { id: 17, name: "Nashville, TN (CRS Hub)", lat: 36.1627, lng: -86.7816, category: "Conference & Expansion Hub", format: "Country", indieStations: 14, tier: "Our Hooklist ($350/mo)", notes: "Country Radio Seminar (CRS) anchor; Lucky You free trial through March 17, 2027." },
+        { id: 18, name: "Orlando, FL (Momentum Hub)", lat: 28.5383, lng: -81.3792, category: "Conference & Expansion Hub", format: "Christian/Religious", indieStations: 12, tier: "Our Hooklist ($300/mo)", notes: "CMB Momentum Conference hub; HRT Christian platform upgrades already live." },
+        { id: 19, name: "Houston, TX", lat: 29.7604, lng: -95.3698, category: "Expansion Market", format: "Country", indieStations: 10, tier: "Your Hooklist ($500/mo)", notes: "High-density Texas Country & Christian metro." },
+        { id: 20, name: "Austin, TX", lat: 30.2672, lng: -97.7431, category: "Expansion Market", format: "Country", indieStations: 6, tier: "Our Hooklist ($350/mo)", notes: "Strong local music & Country market." },
+        { id: 21, name: "San Antonio, TX", lat: 29.4241, lng: -98.4936, category: "Expansion Market", format: "Country", indieStations: 8, tier: "Our Hooklist ($400/mo)", notes: "High-affinity South Texas Country & Christian market." },
+        { id: 22, name: "Fort Worth / DFW North, TX", lat: 32.7555, lng: -97.3308, category: "Expansion Market", format: "Christian/Religious", indieStations: 9, tier: "Our Hooklist ($350/mo)", notes: "Dense Christian/Gospel station cluster." },
+        { id: 23, name: "Oklahoma City, OK", lat: 35.4676, lng: -97.5164, category: "Expansion Market", format: "Country", indieStations: 7, tier: "Our Hooklist ($325/mo)", notes: "Core Plains Country & Christian market." },
+        { id: 24, name: "Charlotte, NC", lat: 35.2271, lng: -80.8431, category: "Expansion Market", format: "Christian/Religious", indieStations: 8, tier: "Our Hooklist ($350/mo)", notes: "Southeast Christian & Country growth hub." },
+        { id: 25, name: "Raleigh-Durham, NC", lat: 35.7796, lng: -78.6382, category: "Expansion Market", format: "Country", indieStations: 7, tier: "Our Hooklist ($350/mo)", notes: "Local streaming vs. airplay divergence benchmark market." },
+        { id: 26, name: "Knoxville, TN", lat: 35.9606, lng: -83.9207, category: "Expansion Market", format: "Country", indieStations: 6, tier: "Our Hooklist ($300/mo)", notes: "East Tennessee Country & Christian stations." },
+        { id: 27, name: "Birmingham, AL", lat: 33.5186, lng: -86.8104, category: "Expansion Market", format: "Christian/Religious", indieStations: 7, tier: "Our Hooklist ($300/mo)", notes: "Strong Christian/Gospel & Country footprint." },
+        { id: 28, name: "Greenville-Spartanburg, SC", lat: 34.8526, lng: -82.3940, category: "Expansion Market", format: "Christian/Religious", indieStations: 6, tier: "Our Hooklist ($300/mo)", notes: "Upstate SC Christian & Country stations." },
+        { id: 29, name: "Jacksonville, FL", lat: 30.3322, lng: -81.6557, category: "Expansion Market", format: "Country", indieStations: 6, tier: "Our Hooklist ($325/mo)", notes: "North Florida Country & Christian stations." },
+        { id: 30, name: "Tampa-St. Petersburg, FL", lat: 27.9506, lng: -82.4572, category: "Expansion Market", format: "Christian/Religious", indieStations: 7, tier: "Our Hooklist ($350/mo)", notes: "Central/West Florida Christian & CHR market." },
+        { id: 31, name: "New Orleans, LA", lat: 29.9511, lng: -90.0715, category: "Expansion Market", format: "Country", indieStations: 5, tier: "Our Hooklist ($300/mo)", notes: "Gulf Coast Country & regional formats." },
+        { id: 32, name: "Little Rock, AR", lat: 34.7465, lng: -92.2896, category: "Expansion Market", format: "Country", indieStations: 5, tier: "Our Hooklist ($275/mo)", notes: "Mid-South independent Country target." },
+        { id: 33, name: "Kansas City, MO", lat: 39.0997, lng: -94.5786, category: "Expansion Market", format: "Country", indieStations: 7, tier: "Our Hooklist ($350/mo)", notes: "Heartland Country & Christian market." },
+        { id: 34, name: "St. Louis, MO", lat: 38.6270, lng: -90.1994, category: "Expansion Market", format: "Christian/Religious", indieStations: 6, tier: "Our Hooklist ($325/mo)", notes: "Midwest Christian & Country stations." },
+        { id: 35, name: "Minneapolis-St. Paul, MN", lat: 44.9778, lng: -93.2650, category: "Expansion Market", format: "Country", indieStations: 8, tier: "Your Hooklist ($450/mo)", notes: "Upper Midwest Country & CHR hub." },
+        { id: 36, name: "Des Moines, IA", lat: 41.5868, lng: -93.6250, category: "Expansion Market", format: "Country", indieStations: 5, tier: "Our Hooklist ($275/mo)", notes: "Independent Heartland Country stations." },
+        { id: 37, name: "Omaha, NE", lat: 41.2565, lng: -95.9345, category: "Expansion Market", format: "Country", indieStations: 5, tier: "Our Hooklist ($275/mo)", notes: "Plains Country & local preference market." },
+        { id: 38, name: "Lincoln, NE", lat: 40.8136, lng: -96.7026, category: "Expansion Market", format: "Country", indieStations: 4, tier: "Our Hooklist ($250/mo)", notes: "Local market differentiation example." },
+        { id: 39, name: "Columbus, OH", lat: 39.9612, lng: -82.9988, category: "Expansion Market", format: "Christian/Religious", indieStations: 7, tier: "Our Hooklist ($325/mo)", notes: "Strong Christian & Country radio market." },
+        { id: 40, name: "Cleveland, OH", lat: 41.4993, lng: -81.6944, category: "Expansion Market", format: "Country", indieStations: 6, tier: "Our Hooklist ($325/mo)", notes: "Northern Ohio Country & CHR stations." },
+        { id: 41, name: "Pittsburgh, PA", lat: 40.4406, lng: -79.9959, category: "Expansion Market", format: "Country", indieStations: 7, tier: "Our Hooklist ($350/mo)", notes: "Appalachian/Mid-Atlantic Country & Christian market." },
+        { id: 42, name: "Richmond, VA", lat: 37.5407, lng: -77.4360, category: "Expansion Market", format: "Christian/Religious", indieStations: 5, tier: "Our Hooklist ($275/mo)", notes: "Mid-Atlantic Christian & Country stations." },
+        { id: 43, name: "Lexington, KY", lat: 38.0406, lng: -84.5037, category: "Expansion Market", format: "Country", indieStations: 5, tier: "Our Hooklist ($275/mo)", notes: "Bluegrass/Country independent stations." },
+        { id: 44, name: "Louisville, KY", lat: 38.2527, lng: -85.7585, category: "Expansion Market", format: "Country", indieStations: 6, tier: "Our Hooklist ($300/mo)", notes: "Regional Country & CHR stations." },
+        { id: 45, name: "Denver, CO", lat: 39.7392, lng: -104.9903, category: "Expansion Market", format: "Country", indieStations: 7, tier: "Our Hooklist ($350/mo)", notes: "Mountain West Country & CHR market." },
+        { id: 46, name: "Salt Lake City, UT", lat: 40.7608, lng: -111.8910, category: "Expansion Market", format: "Country", indieStations: 6, tier: "Our Hooklist ($325/mo)", notes: "High-affinity Mountain Country market." },
+        { id: 47, name: "Phoenix, AZ", lat: 33.4484, lng: -112.0740, category: "Expansion Market", format: "Country", indieStations: 8, tier: "Your Hooklist ($450/mo)", notes: "Southwest Country & Christian stations." },
+        { id: 48, name: "Albuquerque, NM", lat: 35.0844, lng: -106.6504, category: "Expansion Market", format: "Country", indieStations: 5, tier: "Our Hooklist ($275/mo)", notes: "Southwest independent Country stations." },
+        { id: 49, name: "Boise, ID", lat: 43.6150, lng: -116.2023, category: "Expansion Market", format: "Country", indieStations: 5, tier: "Our Hooklist ($275/mo)", notes: "Northwest independent Country target." },
+        { id: 50, name: "Spokane, WA", lat: 47.6588, lng: -117.4260, category: "Expansion Market", format: "Country", indieStations: 5, tier: "Our Hooklist ($275/mo)", notes: "Pacific Northwest Country & Christian stations." },
+        { id: 51, name: "Seattle-Tacoma, WA", lat: 47.6062, lng: -122.3321, category: "Expansion Market", format: "Top 40 / CHR", indieStations: 7, tier: "Our Hooklist ($350/mo)", notes: "CHR & alternative/pop testing market." },
+        { id: 52, name: "Las Vegas, NV", lat: 36.1699, lng: -115.1398, category: "Expansion Market", format: "Top 40 / CHR", indieStations: 5, tier: "Our Hooklist ($300/mo)", notes: "CHR & Country market." },
+        { id: 53, name: "Sioux Falls, SD", lat: 43.5446, lng: -96.7311, category: "Expansion Market", format: "Country", indieStations: 4, tier: "Our Hooklist ($250/mo)", notes: "Plains independent Country target." },
+        { id: 54, name: "Fargo, ND", lat: 46.8772, lng: -96.7898, category: "Expansion Market", format: "Country", indieStations: 4, tier: "Our Hooklist ($250/mo)", notes: "Upper Plains independent Country target." },
+        { id: 55, name: "Toronto, ON (Canada)", lat: 43.6532, lng: -79.3832, category: "Expansion Market", format: "Country", indieStations: 5, tier: "Our Hooklist ($325/mo)", notes: "Opportunistic English-Canadian metro; zero translation needed." },
+        { id: 56, name: "Calgary, AB (Canada)", lat: 51.0447, lng: -114.0719, category: "Expansion Market", format: "Country", indieStations: 4, tier: "Our Hooklist ($275/mo)", notes: "Western Canadian Country radio market." },
+        { id: 57, name: "Edmonton, AB (Canada)", lat: 53.5461, lng: -113.4938, category: "Expansion Market", format: "Country", indieStations: 4, tier: "Our Hooklist ($275/mo)", notes: "Alberta Country radio hub." },
+        { id: 58, name: "Vancouver, BC (Canada)", lat: 49.2827, lng: -123.1207, category: "Expansion Market", format: "Top 40 / CHR", indieStations: 4, tier: "Our Hooklist ($300/mo)", notes: "English-Canadian CHR/Country market." }
+      ];
+
+      const SAM_HUBS = [
+        { name: "Southeast & Texas Hub", lat: 32.5, lng: -90.0, stations: 890, color: "#f59e0b" },
+        { name: "Midwest Hub", lat: 41.5, lng: -89.0, stations: 640, color: "#38bdf8" },
+        { name: "West & Mountain Hub", lat: 39.5, lng: -115.0, stations: 465, color: "#10b981" },
+        { name: "Northeast & Mid-Atlantic Hub", lat: 41.2, lng: -75.5, stations: 400, color: "#a78bfa" },
+        { name: "English-Speaking Canada", lat: 49.5, lng: -105.0, stations: 50, color: "#f472b6" }
+      ];
+
+      const CATEGORY_COLORS = {
+        "Active HRT Proof Point": "#10b981",
+        "Q1 Priority: RadioTraks Replacement": "#f59e0b",
+        "Conference & Expansion Hub": "#06b6d4",
+        "Expansion Market": "#818cf8"
+      };
+
+      function parsePrice(tierStr) {
+        const match = tierStr.match(/\$(\d+)/);
+        return match ? parseInt(match[1], 10) : 300;
+      }
+
+      function formatCurrency(num) {
+        return "$" + num.toLocaleString("en-US");
+      }
+
+      function buildOutreachEmail(market) {
+        const price = parsePrice(market.tier);
+        const isYourHooklist = market.tier.startsWith("Your Hooklist");
+        const tierPitch = isYourHooklist
+          ? `our ${market.tier} plan (starting at $250/mo + custom hook fee) for full control over your station's exact hooklist`
+          : `our ${market.tier} plan`;
+        const isCanada = market.name.includes("(Canada)");
+
+        if (market.format === "Christian/Religious") {
+          return (
+`Subject: Replacing $15K+ callout & TroyResearch in ${market.name} — 6-point listener hook testing
+
+Hi [Program Director / GM Name],
+
+With stations across the country re-evaluating legacy music testing tools like TroyResearch and $15,000+ traditional callout studies ahead of the CMB Momentum Conference in Orlando, I wanted to share how Hey Rate This (HRT) is helping Christian & Religious programmers in ${market.name} test music faster for ${price}/mo.
+
+Our Christian platform upgrades are already live—letting your team email or text 6-point song-hook surveys directly to your own local listeners with zero callout overhead.
+
+Based on your ${market.indieStations}-station market footprint (${market.notes}), we recommend ${tierPitch}.
+
+Open to a quick 10-minute walkthrough this week? I can spin up a sample 6-point hook survey for your station in 24 hours.
+
+Best,
+[Your Name]
+Hey Rate This (HRT)`
+          );
+        }
+
+        if (market.format === "Top 40 / CHR") {
+          const canadaLine = isCanada
+            ? `Because HRT operates seamlessly across English-speaking Canada with zero translation needed, your team can launch immediately.`
+            : `We've already proven this model in CHR beta markets like Portland, Columbia, Tulsa, and College Station.`;
+          return (
+`Subject: 6-point listener hook testing for ${market.name} CHR (${price}/mo vs. $15K+ callout)
+
+Hi [Program Director / GM Name],
+
+Traditional $15,000+ callout studies move too slowly for Top 40 / CHR—and national streaming charts miss what your local ${market.name} listeners actually burn out on.
+
+Hey Rate This (HRT) lets your station email or text fast 6-point song-hook surveys directly to local listeners for $250–$500/month. ${canadaLine}
+
+For ${market.name} (${market.indieStations} independent stations; ${market.notes}), we recommend ${tierPitch}.
+
+Would you be open to a 10-minute demo this week to see how local listener hook scores compare to your current rotation?
+
+Best,
+[Your Name]
+Hey Rate This (HRT)`
+          );
+        }
+
+        // Country (including RadioTraks replacement, CRS Hub, Proof Points, Expansion, Canada Country)
+        const isRadioTraks = market.category === "Q1 Priority: RadioTraks Replacement";
+        const isProof = market.category === "Active HRT Proof Point";
+        const leadHook = isRadioTraks
+          ? `Following the late-2026 shutdown of RadioTraks, Country stations in ${market.name} are looking for a reliable, affordable replacement before Q1 books lock in.`
+          : isProof
+            ? `With proven Country stations like KATJ Victorville (100% 24-month retention), KZPK St. Cloud, and WGSQ Cookeville already running HRT, we're expanding our footprint around ${market.name}.`
+            : isCanada
+              ? `With zero translation needed for English-Canadian Country stations, HRT gives ${market.name} programmers local listener hook data at a fraction of $15,000+ callout studies.`
+              : `Ahead of Country Radio Seminar (CRS) in Nashville, Country programmers in ${market.name} are replacing $15,000+ callout studies with fast, local listener feedback.`;
+
+        return (
+`Subject: "Lucky You" free trial (through March 17, 2027) — 6-point Country hook testing in ${market.name}
+
+Hi [Program Director / GM Name],
+
+${leadHook}
+
+Hey Rate This (HRT) lets you email or text 6-point song-hook surveys directly to your local ${market.name} listeners for $250–$500/month—instead of $15,000+ traditional callout.
+
+Right now, we're running our "Lucky You" free trial through March 17, 2027 (wrapped around CRS in Nashville) so you can test your local playlist risk-free. For ${market.name} (${market.indieStations} independent stations; ${market.notes}), we recommend ${tierPitch}.
+
+Want me to activate a "Lucky You" trial link for your station this week?
+
+Best,
+[Your Name]
+Hey Rate This (HRT)`
+        );
+      }
+
+      // State
+      const state = {
+        format: "All",
+        category: "All",
+        search: "",
+        showSamCircles: false,
+        selectedMarketId: null
+      };
+
+      // Initialize Leaflet Map centered on North America
+      const map = L.map("map", {
+        center: [39.5, -96.5],
+        zoom: 4,
+        minZoom: 3,
+        maxZoom: 12,
+        zoomControl: true
+      });
+
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        maxZoom: 19
+      }).addTo(map);
+
+      const markersLayer = L.layerGroup().addTo(map);
+      const samLayer = L.layerGroup();
+
+      // Build SAM Density Circles
+      SAM_HUBS.forEach((hub) => {
+        const radiusMeters = Math.sqrt(hub.stations) * 14500;
+        const circle = L.circle([hub.lat, hub.lng], {
+          radius: radiusMeters,
+          color: hub.color,
+          weight: 2,
+          dashArray: "6 4",
+          fillColor: hub.color,
+          fillOpacity: 0.16
+        });
+        const sharePct = ((hub.stations / 2445) * 100).toFixed(1);
+        circle.bindTooltip(
+          `<strong>${hub.name}</strong><br>${hub.stations.toLocaleString("en-US")} independent stations (${sharePct}% of SAM)`,
+          { className: "hrt-tooltip", sticky: true }
+        );
+        circle.addTo(samLayer);
+      });
+
+      // DOM References
+      const kpiMarketsEl = document.getElementById("kpi-markets");
+      const kpiStationsEl = document.getElementById("kpi-stations");
+      const kpiMrrEl = document.getElementById("kpi-mrr");
+      const kpiArrEl = document.getElementById("kpi-arr");
+
+      const searchInput = document.getElementById("search-input");
+      const clearSearchBtn = document.getElementById("clear-search");
+      const formatFilterBtns = document.querySelectorAll("#format-filters .pill-btn");
+      const categoryFilterBtns = document.querySelectorAll("#category-filters .pill-btn");
+      const samCheckbox = document.getElementById("toggle-sam-circles");
+      const resetFiltersBtn = document.getElementById("reset-filters-btn");
+
+      const drawer = document.getElementById("prospect-drawer");
+      const closeDrawerBtn = document.getElementById("close-drawer-btn");
+      const drawerTitle = document.getElementById("drawer-title");
+      const drawerCoords = document.getElementById("drawer-coords");
+      const drawerCategory = document.getElementById("drawer-category");
+      const drawerFormat = document.getElementById("drawer-format");
+      const drawerStations = document.getElementById("drawer-stations");
+      const drawerTier = document.getElementById("drawer-tier");
+      const drawerPotential = document.getElementById("drawer-potential");
+      const drawerNotes = document.getElementById("drawer-notes");
+      const drawerEmail = document.getElementById("drawer-email");
+      const copyEmailBtn = document.getElementById("copy-email-btn");
+      const copyBtnLabel = document.getElementById("copy-btn-label");
+      const copyStatus = document.getElementById("copy-status");
+
+      function updateFilterCounts() {
+        const formatCounts = { All: MARKETS.length, Country: 0, "Christian/Religious": 0, "Top 40 / CHR": 0 };
+        const categoryCounts = {
+          All: MARKETS.length,
+          "Active HRT Proof Point": 0,
+          "Q1 Priority: RadioTraks Replacement": 0,
+          "Conference & Expansion Hub": 0,
+          "Expansion Market": 0
+        };
+
+        MARKETS.forEach((m) => {
+          if (formatCounts[m.format] !== undefined) formatCounts[m.format]++;
+          if (categoryCounts[m.category] !== undefined) categoryCounts[m.category]++;
+        });
+
+        Object.keys(formatCounts).forEach((key) => {
+          const el = document.querySelector(`[data-count-format="${key}"]`);
+          if (el) el.textContent = formatCounts[key];
+        });
+
+        Object.keys(categoryCounts).forEach((key) => {
+          const el = document.querySelector(`[data-count-category="${key}"]`);
+          if (el) el.textContent = categoryCounts[key];
+        });
+      }
+
+      function getFilteredMarkets() {
+        const q = state.search.trim().toLowerCase();
+        return MARKETS.filter((m) => {
+          if (state.format !== "All" && m.format !== state.format) return false;
+          if (state.category !== "All" && m.category !== state.category) return false;
+          if (q) {
+            const haystack = `${m.name} ${m.format} ${m.category} ${m.tier} ${m.notes}`.toLowerCase();
+            if (!haystack.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function openDrawer(market) {
+        state.selectedMarketId = market.id;
+        const price = parsePrice(market.tier);
+        const monthlyPotential = market.indieStations * price;
+        const color = CATEGORY_COLORS[market.category] || "#818cf8";
+
+        drawerTitle.textContent = market.name;
+        drawerCoords.textContent = `${market.lat.toFixed(4)}, ${market.lng.toFixed(4)}`;
+        drawerCategory.textContent = market.category;
+        drawerCategory.style.backgroundColor = color;
+        drawerFormat.textContent = market.format;
+        drawerStations.textContent = market.indieStations;
+        drawerTier.textContent = market.tier;
+        drawerPotential.textContent = `${formatCurrency(monthlyPotential)}/mo (${formatCurrency(monthlyPotential * 12)}/yr)`;
+        drawerNotes.textContent = market.notes;
+        drawerEmail.value = buildOutreachEmail(market);
+
+        copyEmailBtn.classList.remove("copied");
+        copyBtnLabel.textContent = "Copy Email";
+        copyStatus.textContent = "";
+
+        drawer.classList.add("open");
+        drawer.setAttribute("aria-hidden", "false");
+      }
+
+      function closeDrawer() {
+        state.selectedMarketId = null;
+        drawer.classList.remove("open");
+        drawer.setAttribute("aria-hidden", "true");
+      }
+
+      function render() {
+        const filtered = getFilteredMarkets();
+
+        // Update KPIs
+        const totalStations = filtered.reduce((sum, m) => sum + m.indieStations, 0);
+        const monthlyRunRate = filtered.reduce((sum, m) => sum + m.indieStations * parsePrice(m.tier), 0);
+        const annualRunRate = monthlyRunRate * 12;
+
+        kpiMarketsEl.textContent = `${filtered.length} / ${MARKETS.length}`;
+        kpiStationsEl.textContent = totalStations.toLocaleString("en-US");
+        kpiMrrEl.textContent = `${formatCurrency(monthlyRunRate)}/mo`;
+        kpiArrEl.textContent = `${formatCurrency(annualRunRate)}/yr potential`;
+
+        // Update Map Markers
+        markersLayer.clearLayers();
+        filtered.forEach((market) => {
+          const color = CATEGORY_COLORS[market.category] || "#818cf8";
+          const radius = Math.max(6, Math.min(13, 4 + Math.sqrt(market.indieStations) * 2.1));
+
+          const marker = L.circleMarker([market.lat, market.lng], {
+            radius: radius,
+            color: "#ffffff",
+            weight: 1.75,
+            fillColor: color,
+            fillOpacity: 0.92
+          });
+
+          marker.bindTooltip(
+            `<strong>${market.name}</strong><br>${market.format} · ${market.indieStations} indie stations · ${market.tier}`,
+            { className: "hrt-tooltip", direction: "top", offset: [0, -6] }
+          );
+
+          marker.on("click", () => {
+            openDrawer(market);
+          });
+
+          marker.addTo(markersLayer);
+        });
+      }
+
+      // Event Listeners
+      formatFilterBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          formatFilterBtns.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.format = btn.dataset.format;
+          render();
+        });
+      });
+
+      categoryFilterBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          categoryFilterBtns.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.category = btn.dataset.category;
+          render();
+        });
+      });
+
+      searchInput.addEventListener("input", () => {
+        state.search = searchInput.value;
+        clearSearchBtn.classList.toggle("visible", state.search.length > 0);
+        render();
+      });
+
+      clearSearchBtn.addEventListener("click", () => {
+        searchInput.value = "";
+        state.search = "";
+        clearSearchBtn.classList.remove("visible");
+        searchInput.focus();
+        render();
+      });
+
+      samCheckbox.addEventListener("change", () => {
+        state.showSamCircles = samCheckbox.checked;
+        if (state.showSamCircles) {
+          samLayer.addTo(map);
+          samLayer.bringToBack();
+        } else {
+          map.removeLayer(samLayer);
+        }
+      });
+
+      resetFiltersBtn.addEventListener("click", () => {
+        state.format = "All";
+        state.category = "All";
+        state.search = "";
+        searchInput.value = "";
+        clearSearchBtn.classList.remove("visible");
+
+        formatFilterBtns.forEach((b) => b.classList.toggle("active", b.dataset.format === "All"));
+        categoryFilterBtns.forEach((b) => b.classList.toggle("active", b.dataset.category === "All"));
+
+        if (samCheckbox.checked) {
+          samCheckbox.checked = false;
+          state.showSamCircles = false;
+          map.removeLayer(samLayer);
+        }
+
+        render();
+      });
+
+      closeDrawerBtn.addEventListener("click", closeDrawer);
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && drawer.classList.contains("open")) {
+          closeDrawer();
+        }
+      });
+
+      copyEmailBtn.addEventListener("click", async () => {
+        const text = drawerEmail.value;
+        let copied = false;
+
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(text);
+            copied = true;
+          } catch (err) {
+            copied = false;
+          }
+        }
+
+        if (!copied) {
+          drawerEmail.select();
+          try {
+            copied = document.execCommand("copy");
+          } catch (err) {
+            copied = false;
+          }
+          window.getSelection()?.removeAllRanges();
+        }
+
+        if (copied) {
+          copyEmailBtn.classList.add("copied");
+          copyBtnLabel.textContent = "Copied!";
+          copyStatus.textContent = "Outreach email copied to clipboard.";
+          setTimeout(() => {
+            copyEmailBtn.classList.remove("copied");
+            copyBtnLabel.textContent = "Copy Email";
+          }, 2000);
+        } else {
+          copyBtnLabel.textContent = "Select & Copy";
+          copyStatus.textContent = "Unable to access clipboard automatically; text selected.";
+        }
+      });
+
+      // Initial render
+      updateFilterCounts();
+      render();
+    })();
+  </script>
+</body>
+</html>
