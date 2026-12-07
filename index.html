@@ -343,6 +343,75 @@
       display: block;
     }
 
+    .market-list-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .market-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 230px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .market-item {
+      width: 100%;
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: var(--radius-sm);
+      padding: 7px 9px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      color: var(--slate-200);
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .market-item:hover {
+      background: #273549;
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+
+    .market-item.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: var(--accent-blue);
+      color: var(--white);
+    }
+
+    .market-item .dot {
+      margin-top: 4px;
+    }
+
+    .market-item-name {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.25;
+      color: inherit;
+    }
+
+    .market-item-meta {
+      display: block;
+      font-size: 11px;
+      color: var(--slate-400);
+      margin-top: 2px;
+    }
+
+    .market-list-empty {
+      font-size: 12px;
+      color: var(--slate-400);
+      padding: 10px 6px;
+      text-align: center;
+      background: rgba(30, 41, 59, 0.4);
+      border-radius: var(--radius-sm);
+    }
+
     .sidebar-footer {
       margin-top: auto;
       padding-top: 10px;
@@ -816,6 +885,14 @@
           </label>
         </div>
 
+        <div class="filter-section">
+          <div class="market-list-header">
+            <span class="filter-label">Matching Markets</span>
+            <span class="pill-count" id="market-list-count">58</span>
+          </div>
+          <div class="market-list" id="market-list" role="list" aria-label="Matching Markets"></div>
+        </div>
+
         <div class="sidebar-footer">
           <button id="reset-filters-btn" class="reset-btn" type="button">Reset All Filters</button>
           <p class="context-note">
@@ -1122,6 +1199,8 @@ Hey Rate This (HRT)`
       const categoryFilterBtns = document.querySelectorAll("#category-filters .pill-btn");
       const samCheckbox = document.getElementById("toggle-sam-circles");
       const resetFiltersBtn = document.getElementById("reset-filters-btn");
+      const marketListEl = document.getElementById("market-list");
+      const marketListCountEl = document.getElementById("market-list-count");
 
       const drawer = document.getElementById("prospect-drawer");
       const closeDrawerBtn = document.getElementById("close-drawer-btn");
@@ -1177,8 +1256,16 @@ Hey Rate This (HRT)`
         });
       }
 
+      function syncActiveMarketItem() {
+        const items = marketListEl.querySelectorAll(".market-item");
+        items.forEach((item) => {
+          item.classList.toggle("active", Number(item.dataset.marketId) === state.selectedMarketId);
+        });
+      }
+
       function openDrawer(market) {
         state.selectedMarketId = market.id;
+        syncActiveMarketItem();
         const price = parsePrice(market.tier);
         const monthlyPotential = market.indieStations * price;
         const color = CATEGORY_COLORS[market.category] || "#818cf8";
@@ -1204,8 +1291,54 @@ Hey Rate This (HRT)`
 
       function closeDrawer() {
         state.selectedMarketId = null;
+        syncActiveMarketItem();
         drawer.classList.remove("open");
         drawer.setAttribute("aria-hidden", "true");
+      }
+
+      function renderMarketList(filtered) {
+        marketListCountEl.textContent = filtered.length;
+        marketListEl.innerHTML = "";
+
+        if (filtered.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "market-list-empty";
+          empty.textContent = "No markets match the current filters.";
+          marketListEl.appendChild(empty);
+          return;
+        }
+
+        filtered.forEach((market) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "market-item" + (market.id === state.selectedMarketId ? " active" : "");
+          btn.dataset.marketId = market.id;
+
+          const dot = document.createElement("span");
+          dot.className = "dot";
+          dot.style.background = CATEGORY_COLORS[market.category] || "#818cf8";
+
+          const textWrap = document.createElement("span");
+          const nameSpan = document.createElement("span");
+          nameSpan.className = "market-item-name";
+          nameSpan.textContent = market.name;
+
+          const metaSpan = document.createElement("span");
+          metaSpan.className = "market-item-meta";
+          metaSpan.textContent = `${market.format} · ${market.indieStations} indie · ${market.tier}`;
+
+          textWrap.appendChild(nameSpan);
+          textWrap.appendChild(metaSpan);
+          btn.appendChild(dot);
+          btn.appendChild(textWrap);
+
+          btn.addEventListener("click", () => {
+            map.setView([market.lat, market.lng], Math.max(map.getZoom(), 6), { animate: true });
+            openDrawer(market);
+          });
+
+          marketListEl.appendChild(btn);
+        });
       }
 
       function render() {
@@ -1220,6 +1353,8 @@ Hey Rate This (HRT)`
         kpiStationsEl.textContent = totalStations.toLocaleString("en-US");
         kpiMrrEl.textContent = `${formatCurrency(monthlyRunRate)}/mo`;
         kpiArrEl.textContent = `${formatCurrency(annualRunRate)}/yr potential`;
+
+        renderMarketList(filtered);
 
         // Update Map Markers
         markersLayer.clearLayers();
